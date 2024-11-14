@@ -1,0 +1,1 @@
+sudo docker run -it --network host --name pclient1.1 pclient1.1
