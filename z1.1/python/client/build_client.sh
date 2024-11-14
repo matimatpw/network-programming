@@ -1,2 +1,2 @@
-sudo docker rm pclient1.1
-sudo docker build -t pclient1.1 .
+docker rm z55_pclient1.1
+docker build -t z55_pclient1.1 .

@@ -1,2 +1,2 @@
-sudo docker rm pserver1.1
-sudo docker build -t pserver1.1 .
+docker rm z55_pserver1.1
+docker build -t z55_pserver1.1 .

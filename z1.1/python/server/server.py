@@ -14,24 +14,20 @@ else:
 print(f"Listening on {HOST}:{port}")
 
 
-def is_received_data_correct(data: bytes) -> bool:
-    data_str = data.decode()
-    return len(data_str) == int(data_str.rstrip('a'))
-
-
 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
     s.bind((HOST, port))
     while True:
-        data_address = s.recvfrom(BUFFER_SIZE)
-        data, address = data_address
-        print(f"Message from client: {data}")
-        print(f"Client address: {address}")
+        data, address = s.recvfrom(BUFFER_SIZE)
+        try:
+            length = struct.unpack('!I', data[:4])[0]
+            message = struct.unpack(f'!{length-len(str(length))}c', data[4:])
+            print(f"Received length: {length}, message: {message} from {address}")
 
-        if not data:
-            print("Error in datagram")
-            break
-
-        if not is_received_data_correct(data):
-            print("Error in data")
-        else:
-            s.sendto("1", address)
+            response_code = length if (len(str(length)) + len(message) == length) else 0
+        except Exception as e:
+            print(f"Error: {e}")
+            response_code = 0
+        finally:
+            print(f"Sending response: {response_code}")
+            response = struct.pack('!I', response_code)
+            s.sendto(response, address)
