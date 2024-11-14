@@ -1,16 +1,17 @@
 import socket
 import sys
 
-ip = '127.0.0.1'
+
+HOST = '127.0.0.1'
 port = 8000
 
-BUFFER = 1024 * 1024
+BUFFER_SIZE = 1024 * 1024
 
 s =  socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-s.bind((ip, port))
+s.bind((HOST, port))
 
-while(True):
-    message = s.recv(BUFFER)
+while True:
+    message = s.recv(BUFFER_SIZE)
     try:
         decoded_message = message.decode("utf-8")
     except UnicodeDecodeError:
