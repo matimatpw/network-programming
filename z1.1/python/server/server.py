@@ -1,6 +1,6 @@
 import socket
 import sys
-
+import struct
 
 HOST = '127.0.0.1'
 BUFFER_SIZE = 1024 * 1024
@@ -14,6 +14,11 @@ else:
 print(f"Listening on {HOST}:{port}")
 
 
+def is_received_data_correct(data: bytes) -> bool:
+    data_str = data.decode()
+    return len(data_str) == int(data_str.rstrip('a'))
+
+
 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
     s.bind((HOST, port))
     while True:
@@ -25,6 +30,8 @@ with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         if not data:
             print("Error in datagram")
             break
-        
-        s.sendto(data, address)
 
+        if not is_received_data_correct(data):
+            print("Error in data")
+        else:
+            s.sendto("1", address)
