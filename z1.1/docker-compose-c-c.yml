@@ -24,4 +24,4 @@ services:
 networks:
   z55_network:
     driver: bridge
-    # external: true
+    external: true

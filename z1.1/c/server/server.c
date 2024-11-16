@@ -66,7 +66,7 @@ int main(int argc, char *argv[])
 		bailout("binding stream socket");
 	}
 	printf("Socket bound...\n");
-
+fflush(stdout);
 	while(1) {
 		unsigned int response;
 		char host[NI_MAXHOST], service[NI_MAXSERV];
@@ -101,6 +101,7 @@ int main(int argc, char *argv[])
 			fprintf(stderr, "Failed to send response\n");
 			continue;
 		}
+		fflush(stdout);
 	}
     close(sock);
     exit(0);
