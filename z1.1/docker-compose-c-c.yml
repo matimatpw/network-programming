@@ -1,0 +1,27 @@
+services:
+  c-s:
+    build:
+      context: ./c/server
+    image: z55_11_c_s
+    container_name: z55_11_c_s
+    networks:
+      - z55_network
+    command:
+      - "5000"
+  c-c:
+    build:
+      context: ./c/client
+    image: z55_11_c_c
+    container_name: z55_11_c_c
+    networks:
+      - z55_network
+    depends_on:
+      - c-s
+    command:
+      - "c-s"
+      - "5000"
+
+networks:
+  z55_network:
+    driver: bridge
+    # external: true

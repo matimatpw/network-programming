@@ -2,6 +2,7 @@ import socket
 import sys
 import struct
 import logging
+
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 
@@ -19,13 +20,13 @@ with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
     max_size = 0
     while True:
         try:
-            message = ("a" * (size - 4))
-            packed_data = struct.pack(f'!I{size - 4}s', size, message.encode())
+            message = "a" * (size - 4)
+            packed_data = struct.pack(f"!I{size - 4}s", size, message.encode())
 
             logger.info(f"Trying to send message with size {size}")
             s.sendto(packed_data, (HOST, port))
             data = s.recv(BUFFER_SIZE)
-            response = struct.unpack('!I', data[:4])[0]
+            response = struct.unpack("!I", data[:4])[0]
             max_size = size
             size *= 2
             logger.info(f"Received response from server: {response}")

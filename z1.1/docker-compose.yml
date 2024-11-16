@@ -1,27 +1,49 @@
 services:
-  python-s:
+  # python-s:
+  #   build:
+  #     context: ./python/server
+  #   image: z55_11_python_s
+  #   container_name: z55_11_python_s
+  #   networks:
+  #     - z55_network
+  #   command:
+  #     - "5000"
+  # python-c:
+  #   build:
+  #     context: ./python/client
+  #   image: z55_11_python_c
+  #   container_name: z55_11_python_c
+  #   networks:
+  #     - z55_network
+  #   depends_on:
+  #     - python-s
+  #   command:
+  #     - "python-s"
+  #     - "5000"
+
+  c-s:
     build:
-      context: ./python/server
-    image: z55_11_python_s
-    container_name: z55_11_python_s
+      context: ./c/server
+    image: z55_11_c_s
+    container_name: z55_11_c_s
     networks:
       - z55_network
     command:
       - "5000"
-  python-c:
+  c-c:
     build:
-      context: ./python/client
-    image: z55_11_python_c
-    container_name: z55_11_python_c
+      context: ./c/client
+    image: z55_11_c_c
+    container_name: z55_11_c_c
     networks:
       - z55_network
     depends_on:
-      - python-s
+      - c-s
     command:
-      - "python-s"
+      - "c-s"
       - "5000"
 
 networks:
   z55_network:
     driver: bridge
-#    external: true
+    # external: true
