@@ -53,7 +53,6 @@ int main(int argc, char *argv[])
 		argv[1] = "8000";
 	}
 
-    /* Create socket. */
     sock = socket( AF_INET, SOCK_DGRAM, 0 );
     if (sock == -1)
         bailout("opening stream socket");

@@ -37,16 +37,13 @@ int main(int argc, char *argv[])
 		exit(1);
 	}
 
-    /* Create socket. */
     sock = socket( AF_INET, SOCK_DGRAM, 0 );
     if (sock == -1)
         bailout("opening stream socket");
 
-    /* uzyskajmy adres IP z nazwy . */
     server.sin_family = AF_INET;
     hp = gethostbyname2(argv[1], AF_INET );
 
-    /* hostbyname zwraca strukture zawierajaca adres danego hosta */
     if (hp == (struct hostent *) 0) {
         errx(2, "%s: unknown host\n", argv[1]);
     }
@@ -76,8 +73,6 @@ int main(int argc, char *argv[])
 		printf("Sending datagram of size %d\n", datagram_size);
 		printf("Data size: %d\n", data_size);
 
-
-
 		fflush( stdout );
         if ((send( sock, message, datagram_size, 0 )) < 0 ) {
         	perror("Unable to send message");
@@ -90,8 +85,6 @@ int main(int argc, char *argv[])
 		}
 		free(message);
 
-
-		// Receive response
 		socklen_t server_len = sizeof(server);
 		ssize_t response_bytes = recvfrom(sock, &response, sizeof(response), 0, (struct sockaddr *)&server, &server_len);
 
