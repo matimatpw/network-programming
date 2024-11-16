@@ -1,8 +1,12 @@
 import socket
 import sys
 import struct
+import logging
 
-HOST = '127.0.0.1'
+logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.INFO)
+
+HOST = '0.0.0.0'
 BUFFER_SIZE = 1024 * 1024
 
 
@@ -14,12 +18,12 @@ def validate_message(message: str, length: int) -> bool:
 
 def main():
     if len(sys.argv) < 2:
-        print("no port provided, using default port 8000")
+        logger.info("no port provided, using default port 8000")
         port = 8000
     else:
         port = int(sys.argv[1])
 
-    print(f"Listening on {HOST}:{port}")
+    logger.info(f"Listening on {HOST}:{port}")
 
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.bind((HOST, port))
@@ -30,20 +34,20 @@ def main():
                 message_length = datagram_length - 4
 
                 if datagram_length != len(data):
-                    print("Received datagram length does not match the actual length")
+                    logger.info("Received datagram length does not match the actual length")
                     response_code = 0
                     break
                 message = struct.unpack(f'!{message_length}c', data[4:])
                 message = "".join([c.decode() for c in message])
 
-                print(
-                    f"Received datagram size: {datagram_length}, Message length: {message_length}, message: {''.join(message)} from {address}")
+                logger.info(
+                    f"Received datagram size: {datagram_length}, Message length: {message_length}, from {address}")
                 response_code = datagram_length if validate_message(message, message_length) else 0
             except Exception as e:
-                print(f"Error: {e}")
+                logger.info(f"Error: {e}")
                 response_code = 0
             finally:
-                print(f"Sending response: {response_code}")
+                logger.info(f"Sending response: {response_code}")
                 response = struct.pack('!I', response_code)
                 s.sendto(response, address)
 

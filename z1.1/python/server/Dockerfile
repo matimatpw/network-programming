@@ -1,3 +1,5 @@
 FROM python:3
-ADD server.py /
-ENTRYPOINT [ "python", "./server.py" ]
+WORKDIR /app
+COPY server.py .
+
+ENTRYPOINT ["python", "./server.py"]
