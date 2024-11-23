@@ -1,0 +1,31 @@
+services:
+  python-s:
+    build:
+      context: ./server
+    image: z55_12_python_s
+    container_name: z55_12_python_s
+    networks:
+      - z55_network
+    command:
+      - "5000"
+    cap_add:
+      - NET_ADMIN
+  python-c:
+    build:
+      context: ./client
+    image: z55_12_python_c
+    container_name: z55_12_python_c
+    networks:
+      - z55_network
+    depends_on:
+      - python-s
+    command:
+      - "python-s"
+      - "5000"
+    cap_add:
+      - NET_ADMIN
+
+networks:
+  z55_network:
+    driver: bridge
+    external: true
