@@ -1,1 +1,5 @@
 *.tar
+*.txt
+*.logs
+*.log
+venv*/
