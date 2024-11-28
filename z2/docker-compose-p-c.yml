@@ -1,0 +1,29 @@
+services:
+  python-s:
+    build:
+      context: ./python/server
+    image: z55_2_python_s
+    container_name: z55_2_python_s
+#    networks:
+#      - z55_network
+    command:
+      - "5000"
+
+  c-c:
+    build:
+      context: ./c/client
+    image: z55_2_c_c
+    container_name: z55_2_c_c
+#    networks:
+#      - z55_network
+    depends_on:
+      - python-s
+    command:
+#      - "python-s"
+      - "127.0.0.1"
+      - "5000"
+
+#networks:
+#  z55_network:
+#    driver: bridge
+#    external: true
