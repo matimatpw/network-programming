@@ -1,0 +1,22 @@
+version: '3.8'
+services:
+  server:
+    build:
+      context: ./server
+    image: z55_2_python_s
+    networks:
+      - z55_network
+  client:
+    build:
+      context: ./client
+    image: z55_2_c_c
+    networks:
+      - z55_network
+    depends_on:
+      - server
+    entrypoint: ["./client", "server", "8000"]
+
+networks:
+  z55_network:
+    driver: bridge
+    external: true
