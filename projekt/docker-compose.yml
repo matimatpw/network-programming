@@ -1,0 +1,33 @@
+services:
+  forwarding:
+    build:
+      context: ./forwarding
+    image: z55_projekt_forwarding
+    container_name: z55_projekt_forwarding
+    environment:
+      - SERVICE_HOSTNAME=forwarding
+    networks:
+      - z55_network
+
+  client:
+    build:
+      context: ./client
+    image: z55_projekt_client
+    container_name: z55_projekt_client
+    networks:
+      - z55_network
+    depends_on:
+      - forwarding
+
+  server:
+    build:
+      context: ./server
+    image: z55_projekt_server
+    container_name: z55_projekt_server
+    networks:
+      - z55_network
+
+networks:
+    z55_network:
+        driver: bridge
+        # external: true
