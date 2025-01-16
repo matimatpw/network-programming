@@ -3,6 +3,8 @@ import ssl
 import struct
 import os
 import logging
+import random
+import time
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
@@ -11,6 +13,9 @@ ch = logging.StreamHandler()
 ch.setLevel(logging.DEBUG)
 ch.setFormatter(formatter)
 logger.addHandler(ch)
+
+MAX_MESSAGE_LENGTH = int(os.environ.get('MAX_MESSAGE_LENGTH', 1024))
+logger.info(f"MAX_MESSAGE_LENGTH: {MAX_MESSAGE_LENGTH}")
 
 
 def start_forwarder(host='0.0.0.0', port=8000):
@@ -30,7 +35,7 @@ def start_forwarder(host='0.0.0.0', port=8000):
 
 
 def handle_client(connection: ssl.SSLSocket):
-    data = connection.recv(int(os.environ['MAX_MESSAGE_LENGTH']))
+    data = connection.recv(int(MAX_MESSAGE_LENGTH))
     if not data:
         return
 
@@ -38,20 +43,24 @@ def handle_client(connection: ssl.SSLSocket):
     data = data[6:]
     dest_ip, dest_port = struct.unpack("!4sH", dest_info)
     dest_ip = socket.inet_ntoa(dest_ip)
-    logger.info(f"Forwarding data to {dest_ip}:{dest_port}")
 
-    # Forward data to server
+    logger.info("Data received from client, forwarding now...")
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server_ssock:
         server_ssock.connect((dest_ip, dest_port))
-        logger.info(f"Connected to server at {dest_ip}:{dest_port}")
+        delay = random.uniform(0.01, 0.2)
+        logger.info(f"Connected to server at {dest_ip}:{dest_port}. Delay: {delay}")
+        time.sleep(delay)
 
-        # TODO węzeł pośredniczący powinien wprowadzać pseudolosowe opóźnienia i dokonywać zmiany rozmiaru/segmentacji
-        # TODO przesyłanego strumienia ruchu.
-        server_ssock.sendall(data)
+        data_len = len(data)
+        data_sent = 0
+        while data_sent < data_len:
+            send_bytes = random.randint(128, 512)
+            server_ssock.sendall(data[data_sent:data_sent+send_bytes])
+            logger.info(f"Sent {send_bytes} bytes [{data_sent + send_bytes}/{data_len}]")
+            data_sent += send_bytes
 
-        response = server_ssock.recv(int(os.environ['MAX_MESSAGE_LENGTH']))
+        response = server_ssock.recv(MAX_MESSAGE_LENGTH)
 
-    # Send server response back to client
     connection.sendall(response)
 
 

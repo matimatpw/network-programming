@@ -25,9 +25,10 @@ def send_message(message: Message, forwarding_host: str, forwarding_port: int):
             header = struct.pack("!4sH", dest_ip, message.destination_port)
 
             secure_sock.sendall(header + message.message)
+            print(f"{len(header + message.message)} bytes sent to forwarder")
             response = secure_sock.recv(MAX_MESSAGE_LENGTH)
             # TODO sprawdzenie poprawności otrzymanej wiadomości...
-            print(f"Response from server: {response.decode()}")
+            print(f"Response from server: {response.decode()}", flush=True)
 
 
 def main():
@@ -40,11 +41,17 @@ def main():
     print(f"Forwarder host: {FORWARDER_HOST}:{FORWARDER_PORT}")
     print(f"Destination host: {DESTINATION_HOST}:{DESTINATION_PORT}")
 
+    a = [f"{i} - Lorem ipsum dolor sit amet " for i in range(2000)]
+    a = ''.join(a).encode()
+    print(f"-------------------------------- SENDING {len(a)}--------------------------------")
+    print(a.decode())
+    print(f"-------------------------------- SENDING {len(a)}--------------------------------")
+
 
     message = Message()
     message.destination_host = DESTINATION_HOST
     message.destination_port = DESTINATION_PORT
-    message.message = b"Hello, Server!"
+    message.message = a
 
     send_message(message, forwarding_host=FORWARDER_HOST, forwarding_port=FORWARDER_PORT)
 
