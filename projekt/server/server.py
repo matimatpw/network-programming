@@ -2,7 +2,7 @@ import socket
 import ssl
 import os
 
-def start_server(host='127.0.0.1', port=9000):
+def start_server(host='0.0.0.0', port=9000):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind((host, port))
         sock.listen(5)

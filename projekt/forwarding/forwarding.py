@@ -13,7 +13,7 @@ ch.setFormatter(formatter)
 logger.addHandler(ch)
 
 
-def start_forwarder(host='127.0.0.1', port=8000):
+def start_forwarder(host='0.0.0.0', port=8000):
     client_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     client_context.load_cert_chain(certfile='forwarder.crt', keyfile='forwarder.key')
 

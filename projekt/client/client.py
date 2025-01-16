@@ -1,6 +1,10 @@
+import os
 import socket
 import struct
 import ssl
+import time
+
+MAX_MESSAGE_LENGTH = int(os.environ.get('MAX_MESSAGE_LENGTH', 1024))
 
 
 class Message:
@@ -8,11 +12,11 @@ class Message:
     destination_port: int
     message: bytes
 
-
 def send_message(message: Message, forwarding_host: str, forwarding_port: int):
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.load_verify_locations('root_ca_forwarder.crt')
 
+    # TODO poprawna reakcja na błąd połączenia - brak serwera pośredniczącego i brak serwera docelowego!
     with socket.create_connection((forwarding_host, forwarding_port)) as sock:
         with context.wrap_socket(sock, server_hostname=forwarding_host) as secure_sock:
             print(f"Connected to forwarder at {forwarding_host}:{forwarding_port}")
@@ -21,20 +25,28 @@ def send_message(message: Message, forwarding_host: str, forwarding_port: int):
             header = struct.pack("!4sH", dest_ip, message.destination_port)
 
             secure_sock.sendall(header + message.message)
-            response = secure_sock.recv(1024)
+            response = secure_sock.recv(MAX_MESSAGE_LENGTH)
+            # TODO sprawdzenie poprawności otrzymanej wiadomości...
             print(f"Response from server: {response.decode()}")
 
 
 def main():
-    destination_host = '127.0.0.1'
-    destination_port = 9000
+    time.sleep(3)
+    FORWARDER_HOST = os.environ.get('FORWARDER_HOST', '')
+    FORWARDER_PORT = int(os.environ.get('FORWARDER_PORT', 8000))
+    DESTINATION_HOST = os.environ.get('DESTINATION_HOST', '')
+    DESTINATION_PORT = int(os.environ.get('DESTINATION_PORT', 9000))
+
+    print(f"Forwarder host: {FORWARDER_HOST}:{FORWARDER_PORT}")
+    print(f"Destination host: {DESTINATION_HOST}:{DESTINATION_PORT}")
+
 
     message = Message()
-    message.destination_host = destination_host
-    message.destination_port = destination_port
+    message.destination_host = DESTINATION_HOST
+    message.destination_port = DESTINATION_PORT
     message.message = b"Hello, Server!"
 
-    send_message(message, forwarding_host='127.0.0.1', forwarding_port=8000)
+    send_message(message, forwarding_host=FORWARDER_HOST, forwarding_port=FORWARDER_PORT)
 
 
 if __name__ == "__main__":
