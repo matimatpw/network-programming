@@ -1,9 +1,9 @@
+import logging
+import os
+import random
 import socket
 import ssl
 import struct
-import os
-import logging
-import random
 import time
 
 logger = logging.getLogger(__name__)
@@ -26,6 +26,7 @@ def start_forwarder(host='0.0.0.0', port=8000):
         client_sock.bind((host, port))
         client_sock.listen(5)
         logger.info(f"Forwarder listening on {host}:{port}")
+        client_sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)  # Set to 64 KB
 
         with client_context.wrap_socket(client_sock, server_side=True) as client_secure_sock:
             while True:
@@ -35,9 +36,17 @@ def start_forwarder(host='0.0.0.0', port=8000):
 
 
 def handle_client(connection: ssl.SSLSocket):
-    data = connection.recv(int(MAX_MESSAGE_LENGTH))
+    data = b""
+    while True:
+        part = connection.recv(MAX_MESSAGE_LENGTH)
+        data += part
+        # logger.info(f"Received {len(data)} bytes from client")
+        if not part or len(part) < MAX_MESSAGE_LENGTH:
+            break
+
     if not data:
         return
+    logger.info(f"Received {len(data)} bytes from client")
 
     dest_info = data[:6]
     data = data[6:]
@@ -54,14 +63,27 @@ def handle_client(connection: ssl.SSLSocket):
         data_len = len(data)
         data_sent = 0
         while data_sent < data_len:
-            send_bytes = random.randint(128, 512)
+            send_bytes = random.randint(4096, 8192)  if data_len - data_sent > MAX_MESSAGE_LENGTH else data_len - data_sent
             server_ssock.sendall(data[data_sent:data_sent+send_bytes])
             logger.info(f"Sent {send_bytes} bytes [{data_sent + send_bytes}/{data_len}]")
             data_sent += send_bytes
 
-        response = server_ssock.recv(MAX_MESSAGE_LENGTH)
+        # Receive the response from the server
+        data = b""
+        while True:
+            part = server_ssock.recv(MAX_MESSAGE_LENGTH)
+            data += part
+            # logger.info(f"Received {len(data)} bytes from client")
+            if not part or len(part) < MAX_MESSAGE_LENGTH:
+                break
 
-    connection.sendall(response)
+        if not data:
+            return
+        logger.info(f"Received {len(data)} bytes from server")
+
+    # Send the response back to the client
+    connection.sendall(data)
+    logger.info(f"Sent {len(data)} bytes back to client")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
-import socket
-import os
 import logging
+import os
+import socket
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
@@ -21,13 +21,27 @@ def start_server(host='0.0.0.0', port=9000):
         while True:
             conn, addr = sock.accept()
             logger.info(f"Connection from {addr}")
-            data = conn.recv(MAX_MESSAGE_LENGTH)
-            logger.info(f'Received {len(data)} bytes')
+            conn.settimeout(1)
+            data = b""
+            while True:
+                part = conn.recv(MAX_MESSAGE_LENGTH)
+                data += part
+                if not part:
+                    logger.info("Connection closed by client")
+                logger.info(f"Received {len(data)} bytes from client")
+                # if not part or len(part) < MAX_MESSAGE_LENGTH:
+                #     if not part:
+                #         logger.info("Connection closed by client")
+                #     break
 
             if not data:
-                break
-            response = f"Server received: {data.decode()}"
-            conn.sendall(response.encode())
+                return
+
+            logger.info(f"Received {len(data)} bytes from client abc")
+            logger.info(f"Data received: {data.decode()}")
+            # response = f"Server received: {data.decode()}"
+            conn.sendall(data)
+            # conn.sendall(response.encode())
             logger.info("Response sent")
 
 

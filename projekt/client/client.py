@@ -1,8 +1,17 @@
+import logging
 import os
 import socket
-import struct
 import ssl
+import struct
 import time
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.DEBUG)
+formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+ch = logging.StreamHandler()
+ch.setLevel(logging.DEBUG)
+ch.setFormatter(formatter)
+logger.addHandler(ch)
 
 MAX_MESSAGE_LENGTH = int(os.environ.get('MAX_MESSAGE_LENGTH', 1024))
 
@@ -20,15 +29,27 @@ def send_message(message: Message, forwarding_host: str, forwarding_port: int):
     with socket.create_connection((forwarding_host, forwarding_port)) as sock:
         with context.wrap_socket(sock, server_hostname=forwarding_host) as secure_sock:
             print(f"Connected to forwarder at {forwarding_host}:{forwarding_port}")
+            secure_sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)  # Set to 64 KB
 
             dest_ip = socket.inet_aton(message.destination_host)
             header = struct.pack("!4sH", dest_ip, message.destination_port)
 
-            secure_sock.sendall(header + message.message)
+            a = secure_sock.send(header + message.message)
+            print(f"Sent {a} bytes to forwarder")
             print(f"{len(header + message.message)} bytes sent to forwarder")
-            response = secure_sock.recv(MAX_MESSAGE_LENGTH)
+            data = b""
+            while True:
+                part = secure_sock.recv(MAX_MESSAGE_LENGTH)
+                data += part
+                # logger.info(f"Received {len(data)} bytes from client")
+                if not part or len(part) < MAX_MESSAGE_LENGTH:
+                    break
+
+            if not data:
+                return
+            logger.info(f"Received {len(data)} bytes from forwarder")
             # TODO sprawdzenie poprawności otrzymanej wiadomości...
-            print(f"Response from server: {response.decode()}", flush=True)
+            print(f"Response from server: {data.decode()}", flush=True)
 
 
 def main():
