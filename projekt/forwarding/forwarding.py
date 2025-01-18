@@ -55,31 +55,42 @@ def handle_client(connection: ssl.SSLSocket):
 
     logger.info("Data received from client, forwarding now...")
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server_ssock:
-        server_ssock.connect((dest_ip, dest_port))
-        delay = random.uniform(0.01, 0.2)
-        logger.info(f"Connected to server at {dest_ip}:{dest_port}. Delay: {delay}")
-        time.sleep(delay)
+        try:
+            server_ssock.connect((dest_ip, dest_port))
+            delay = random.uniform(0.01, 0.2)
+            logger.info(f"Connected to server at {dest_ip}:{dest_port}. Delay: {delay}")
+            time.sleep(delay)
 
-        data_len = len(data)
-        data_sent = 0
-        while data_sent < data_len:
-            send_bytes = random.randint(4096, 8192)  if data_len - data_sent > MAX_MESSAGE_LENGTH else data_len - data_sent
-            server_ssock.sendall(data[data_sent:data_sent+send_bytes])
-            logger.info(f"Sent {send_bytes} bytes [{data_sent + send_bytes}/{data_len}]")
-            data_sent += send_bytes
+            data_len = len(data)
+            data_sent = 0
+            while data_sent < data_len:
+                send_bytes = random.randint(4096, 8192)  if data_len - data_sent > MAX_MESSAGE_LENGTH else data_len - data_sent
+                server_ssock.sendall(data[data_sent:data_sent+send_bytes])
+                logger.info(f"Sent {send_bytes} bytes [{data_sent + send_bytes}/{data_len}]")
+                data_sent += send_bytes
 
-        # Receive the response from the server
-        data = b""
-        while True:
-            part = server_ssock.recv(MAX_MESSAGE_LENGTH)
-            data += part
-            # logger.info(f"Received {len(data)} bytes from client")
-            if not part or len(part) < MAX_MESSAGE_LENGTH:
-                break
+            # Receive the response from the server
+            data = b""
+            while True:
+                part = server_ssock.recv(MAX_MESSAGE_LENGTH)
+                data += part
+                # logger.info(f"Received {len(data)} bytes from client")
+                if not part or len(part) < MAX_MESSAGE_LENGTH:
+                    break
 
-        if not data:
+            if not data:
+                return
+            logger.info(f"Received {len(data)} bytes from server")
+        except OSError as e:
+            if e.errno == 113:
+                logger.error(f"No route to host: Unable to reach destination service at {dest_ip}:{dest_port}")
+                error_message = f"ERROR: No route to host. Unable to reach destination service at {dest_ip}:{dest_port}"
+            else:
+                logger.error(f"OSError occurred: {e}")
+                error_message = f"ERROR: An unexpected error occurred: {str(e)}"
+            connection.sendall(error_message.encode())
             return
-        logger.info(f"Received {len(data)} bytes from server")
+            
 
     # Send the response back to the client
     connection.sendall(data)

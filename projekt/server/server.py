@@ -21,18 +21,24 @@ def start_server(host='0.0.0.0', port=9000):
         while True:
             conn, addr = sock.accept()
             logger.info(f"Connection from {addr}")
-            conn.settimeout(1)
+            conn.settimeout(3)
             data = b""
             while True:
-                part = conn.recv(MAX_MESSAGE_LENGTH)
-                data += part
-                if not part:
-                    logger.info("Connection closed by client")
-                logger.info(f"Received {len(data)} bytes from client")
-                # if not part or len(part) < MAX_MESSAGE_LENGTH:
-                #     if not part:
-                #         logger.info("Connection closed by client")
-                #     break
+                try:
+                    part = conn.recv(MAX_MESSAGE_LENGTH)
+                    data += part
+                    if not part:
+                        logger.info("Connection closed by client")
+                    logger.info(f"Received {len(data)} bytes from client")
+                    # if not part or len(part) < MAX_MESSAGE_LENGTH:
+                    #     if not part:
+                    #         logger.info("Connection closed by client")
+                    #     break
+
+                # do somehow so that serwer knows where to stop receiving data 
+                except TimeoutError as e:
+                    logger.error(f"Timeout: {e}")
+                    break
 
             if not data:
                 return

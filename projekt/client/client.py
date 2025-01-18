@@ -4,6 +4,7 @@ import socket
 import ssl
 import struct
 import time
+from enum import Enum
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
@@ -16,6 +17,10 @@ logger.addHandler(ch)
 MAX_MESSAGE_LENGTH = int(os.environ.get('MAX_MESSAGE_LENGTH', 1024))
 
 
+class Error(Enum):
+    NO_ROUTE_TO_FORWARDER = 113
+
+
 class Message:
     destination_host: str
     destination_port: int
@@ -26,30 +31,36 @@ def send_message(message: Message, forwarding_host: str, forwarding_port: int):
     context.load_verify_locations('root_ca_forwarder.crt')
 
     # TODO poprawna reakcja na błąd połączenia - brak serwera pośredniczącego i brak serwera docelowego!
-    with socket.create_connection((forwarding_host, forwarding_port)) as sock:
-        with context.wrap_socket(sock, server_hostname=forwarding_host) as secure_sock:
-            print(f"Connected to forwarder at {forwarding_host}:{forwarding_port}")
-            secure_sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)  # Set to 64 KB
+    # catch exception and log out that destination server or forwarding server is not available (in forwarding if cant connect to server then throw exception and send it to client and handle
+    try:
+        with socket.create_connection((forwarding_host, forwarding_port)) as sock:
+            with context.wrap_socket(sock, server_hostname=forwarding_host) as secure_sock:
+                print(f"Connected to forwarder at {forwarding_host}:{forwarding_port}")
+                secure_sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)  # Set to 64 KB
 
-            dest_ip = socket.inet_aton(message.destination_host)
-            header = struct.pack("!4sH", dest_ip, message.destination_port)
+                dest_ip = socket.inet_aton(message.destination_host)
+                header = struct.pack("!4sH", dest_ip, message.destination_port)
 
-            a = secure_sock.send(header + message.message)
-            print(f"Sent {a} bytes to forwarder")
-            print(f"{len(header + message.message)} bytes sent to forwarder")
-            data = b""
-            while True:
-                part = secure_sock.recv(MAX_MESSAGE_LENGTH)
-                data += part
-                # logger.info(f"Received {len(data)} bytes from client")
-                if not part or len(part) < MAX_MESSAGE_LENGTH:
-                    break
+                a = secure_sock.send(header + message.message)
+                print(f"Sent {a} bytes to forwarder")
+                print(f"{len(header + message.message)} bytes sent to forwarder")
+                data = b""
+                while True:
+                    part = secure_sock.recv(MAX_MESSAGE_LENGTH)
+                    data += part
+                    # logger.info(f"Received {len(data)} bytes from client")
+                    if not part or len(part) < MAX_MESSAGE_LENGTH:
+                        break
 
-            if not data:
-                return
-            logger.info(f"Received {len(data)} bytes from forwarder")
-            # TODO sprawdzenie poprawności otrzymanej wiadomości...
-            print(f"Response from server: {data.decode()}", flush=True)
+                if not data:
+                    return
+                logger.info(f"Received {len(data)} bytes from forwarder")
+                # TODO sprawdzenie poprawności otrzymanej wiadomości...
+                print(f"Response from server: {data.decode()}", flush=True)
+    except OSError as e:
+        if e.errno == Error.NO_ROUTE_TO_FORWARDER.value:
+            logger.error(f"No route to host: Unable to reach forwarding service at {forwarding_host}:{forwarding_port}")
+        return
 
 
 def main():
