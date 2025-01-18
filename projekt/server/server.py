@@ -44,7 +44,7 @@ def start_server(host='0.0.0.0', port=9000):
                 return
 
             logger.info(f"Received {len(data)} bytes from client abc")
-            logger.info(f"Data received: {data.decode()}")
+            # logger.info(f"Data received: {data.decode()}")
             # response = f"Server received: {data.decode()}"
             conn.sendall(data)
             # conn.sendall(response.encode())
