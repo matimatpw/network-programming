@@ -32,8 +32,29 @@ def send_message(message: Message, /, forwarding_host: str, forwarding_port: int
 
     # TODO poprawna reakcja na błąd połączenia - brak serwera pośredniczącego i brak serwera docelowego!
     # catch exception and log out that destination server or forwarding server is not available (in forwarding if cant connect to server then throw exception and send it to client and handle
+    for attempt in range(max_retries):
+        logger.info(f"Attempting to connect to forwarder (Attempt {attempt + 1}/{max_retries})")
+        try:
+            code = retry_sending_message(message, forwarding_host, forwarding_port, context, max_retries=max_retries, retry_delay=retry_delay)
+            if code == 0:
+                break
+        except OSError as e:
+            if e.errno == Error.NO_ROUTE_TO_FORWARDER.value:
+                logger.error(f"No route to host: Unable to reach forwarding service at {forwarding_host}:{forwarding_port}")
+                logger.info(f"Retrying to send message in {retry_delay} seconds...")
+                time.sleep(retry_delay)
+                continue
+            else:
+                logger.error(f"OSError occurred: {e}")
+                continue
+    if code != 0:
+        logger.error(f"Max retries on forwarder reached")
+
     
-    try:
+
+def retry_sending_message(message: Message, /, forwarding_host: str, forwarding_port: int, context: ssl.SSLContext, *,max_retries: int, retry_delay: int = 3):
+    for attempt in range(max_retries):
+
         with socket.create_connection((forwarding_host, forwarding_port)) as sock:
             with context.wrap_socket(sock, server_hostname=forwarding_host) as secure_sock:
                 logger.info(f"Connected to forwarder at {forwarding_host}:{forwarding_port}")
@@ -42,36 +63,41 @@ def send_message(message: Message, /, forwarding_host: str, forwarding_port: int
                 dest_ip = socket.inet_aton(message.destination_host)
                 header = struct.pack("!4sH", dest_ip, message.destination_port)
 
+                logger.info(f"Attempting to send to server (Attempt {attempt + 1}/{max_retries})")
                 a = secure_sock.send(header + message.message)
+                
                 logger.info(f"Sent {a} bytes to forwarder")
                 logger.info(f"{len(header + message.message)} bytes sent to forwarder")
                 data = b""
+                err = False
                 while True:
                     part = secure_sock.recv(MAX_MESSAGE_LENGTH)
                     data += part
                     if part.decode()[:5] == "ERROR":
-                        logger.error(f"Error from server: {data.decode()}")
-                        logger.error("-----------------Error HANDLING (Server not online)...------------------")
-                        logger.error("Retrying to send message in 3 seconds...") # in fact 3 + some delay 
-                        time.sleep(3)
-                        # data = b"" # not necesarry i guess
-                        send_message(message, forwarding_host, forwarding_port)
-                        return
-                    elif not part or len(part) < MAX_MESSAGE_LENGTH:
+                        err = True
                         break
-
+                    elif not part or len(part) < MAX_MESSAGE_LENGTH:
+                        err = False
+                        break
                 if not data:
-                    return
-                logger.info(f"Received {len(data)} bytes from forwarder")
-                logger.info(f"Response from server: {data.decode()}")
-                return
+                    return 0
+                
+                if err:
+                    logger.error(f"Error from server: {data.decode()}")
+                    logger.error("-----------------Error HANDLING (Server not online)-----------------")
+                    logger.info("Retrying to send message in 3 seconds...") # in fact 3 + some delay 
+                    time.sleep(retry_delay)
+                    continue
+                else:
+                    logger.info(f"Received {len(data)} bytes from forwarder")
+                    # logger.info(f"Response from server: {data.decode()}")
+                    logger.info(f"Response from server: {data.decode()[:20]}") # prettier logs
+                    return 0
+                
+    logger.error("Max retries on server reached")
+    return 0
 
-    except OSError as e:
-        if e.errno == Error.NO_ROUTE_TO_FORWARDER.value:
-            logger.error(f"No route to host: Unable to reach forwarding service at {forwarding_host}:{forwarding_port}")
-        else:
-            logger.error(f"OSError occurred: {e}")
-
+                
 
 def main():
     time.sleep(3)
@@ -86,7 +112,8 @@ def main():
     a = [f"{i} - Lorem ipsum dolor sit amet " for i in range(2000)]
     a = ''.join(a).encode()
     print(f"-------------------------------- SENDING {len(a)}--------------------------------")
-    print(a.decode())
+    # print(a.decode())
+    print(a.decode()[:20]) # prettier logs
     print(f"-------------------------------- SENDING {len(a)}--------------------------------")
 
 
@@ -95,7 +122,7 @@ def main():
     message.destination_port = DESTINATION_PORT
     message.message = a
 
-    send_message(message, forwarding_host=FORWARDER_HOST, forwarding_port=FORWARDER_PORT, max_retries=3, retry_delay=3)
+    send_message(message, forwarding_host=FORWARDER_HOST, forwarding_port=FORWARDER_PORT, max_retries=5, retry_delay=3)
 
 
 if __name__ == "__main__":
