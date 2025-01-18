@@ -89,7 +89,7 @@ def handle_client(connection: ssl.SSLSocket):
                     logger.info(f"Sent {send_bytes} bytes [{data_sent + send_bytes}/{data_len}]")
                     data_sent += send_bytes
 
-                server_ssock.settimeout(2)
+                server_ssock.settimeout(5)
                 data = b""
                 while True:
                     try:
