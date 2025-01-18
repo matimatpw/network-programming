@@ -43,7 +43,7 @@ def start_server(host='0.0.0.0', port=9000):
         while True:
             conn, addr = sock.accept()
             logger.info(f"Connection from {addr}")
-            conn.settimeout(3)
+            conn.settimeout(1)
             data = b""
             while True:
                 try:
@@ -51,15 +51,10 @@ def start_server(host='0.0.0.0', port=9000):
                     data += part
                     if not part:
                         logger.info("Connection closed by client")
+                        break
                     logger.info(f"Received {len(data)} bytes from client")
-                    # if not part or len(part) < MAX_MESSAGE_LENGTH:
-                    #     if not part:
-                    #         logger.info("Connection closed by client")
-                    #     break
-
-                # do somehow so that serwer knows where to stop receiving data 
-                except TimeoutError as e:
-                    logger.error(f"Timeout: {e}")
+                except socket.timeout:
+                    logger.info("Connection timed out")
                     break
 
             if not data:
@@ -71,10 +66,7 @@ def start_server(host='0.0.0.0', port=9000):
             else:
                 logger.info("Data validation passed")
 
-            # logger.info(f"Data received: {data.decode()}")
-            # response = f"Server received: {data.decode()}"
             conn.sendall(data)
-            # conn.sendall(response.encode())
             logger.info("Response sent")
 
 

@@ -1,11 +1,11 @@
 import logging
 import os
+import random
 import socket
 import ssl
 import struct
 import time
 from enum import Enum
-import random
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
@@ -54,7 +54,6 @@ def validate_test_data(data: bytes) -> bool:
     return True
 
 
-
 def get_forwarder_list(forwarder_host: str, forwarder_port: int) -> None | list[str]:
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.load_verify_locations('root_ca_forwarder.crt')
@@ -81,12 +80,9 @@ def send_message(message: Message, /, forwarding_host: str, forwarding_port: int
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.load_verify_locations('root_ca_forwarder.crt')
 
-    # TODO poprawna reakcja na błąd połączenia - brak serwera pośredniczącego i brak serwera docelowego!
-    # catch exception and log out that destination server or forwarding server is not available (in forwarding if cant connect to server then throw exception and send it to client and handle
     for attempt in range(max_retries):
         logger.info(f"Attempting to connect to forwarder (Attempt {attempt + 1}/{max_retries})")
         try:
-
             code = retry_sending_message(message, forwarding_host, forwarding_port, context, max_retries=max_retries,
                                          retry_delay=retry_delay)
             if code == 0:
@@ -112,7 +108,7 @@ def retry_sending_message(message: Message, /, forwarding_host: str, forwarding_
         with socket.create_connection((forwarding_host, forwarding_port)) as sock:
             with context.wrap_socket(sock, server_hostname=forwarding_host) as secure_sock:
                 logger.info(f"Connected to forwarder at {forwarding_host}:{forwarding_port}")
-                secure_sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)  # Set to 64 KB
+                secure_sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)
 
                 dest_ip = socket.inet_aton(message.destination_host)
                 header = struct.pack("!4sH", dest_ip, message.destination_port)
@@ -144,8 +140,7 @@ def retry_sending_message(message: Message, /, forwarding_host: str, forwarding_
                     continue
                 else:
                     logger.info(f"Received {len(data)} bytes from forwarder")
-                    # logger.info(f"Response from server: {data.decode()}")
-                    logger.info(f"Response from server: {data.decode()[:20]}")  # prettier logs
+                    logger.info(f"Response from server: {data.decode()[:20]}")
 
                     if validate_test_data(data) and len(data) == len(message.message):
                         logger.info("Data validation successful - test passed")
