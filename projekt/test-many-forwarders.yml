@@ -1,0 +1,79 @@
+services:
+  forwarding:
+    build:
+      context: ./forwarding
+    image: z55_projekt_forwarding
+    container_name: z55_projekt_forwarding
+    env_file:
+      - .env
+    environment:
+      - SERVICE_HOSTNAME=""
+      - MAX_MESSAGE_LENGTH=${MAX_MESSAGE_LENGTH}
+      - FORWARDER_LIST=10.5.1.1:8000,10.5.1.2:8000,10.5.1.3:8000
+    networks:
+      z55_network:
+        ipv4_address: 10.5.1.1
+
+  forwarding1:
+    build:
+      context: ./forwarding
+    image: z55_projekt_forwarding
+    container_name: z55_projekt_forwarding1
+    env_file:
+      - .env
+    environment:
+      - SERVICE_HOSTNAME=""
+      - MAX_MESSAGE_LENGTH=${MAX_MESSAGE_LENGTH}
+      - FORWARDER_LIST=10.5.1.1:8000,10.5.1.2:8000,10.5.1.3:8000
+    networks:
+      z55_network:
+        ipv4_address: 10.5.1.2
+
+  forwarding2:
+    build:
+      context: ./forwarding
+    image: z55_projekt_forwarding
+    container_name: z55_projekt_forwarding2
+    env_file:
+      - .env
+    environment:
+      - SERVICE_HOSTNAME=""
+      - MAX_MESSAGE_LENGTH=${MAX_MESSAGE_LENGTH}
+      - FORWARDER_LIST=10.5.1.1:8000,10.5.1.2:8000,10.5.1.3:8000
+    networks:
+      z55_network:
+        ipv4_address: 10.5.1.3
+  client:
+    build:
+      context: ./client
+    image: z55_projekt_client
+    container_name: z55_projekt_client1
+    environment:
+      - MAX_MESSAGE_LENGTH=${MAX_MESSAGE_LENGTH}
+      - FORWARDER_HOST=10.5.1.1
+      - FORWARDER_PORT=8000
+      - DESTINATION_HOST=10.5.2.1
+      - DESTINATION_PORT=9000
+      - TEST_DATA_SIZE=70000
+    networks:
+      z55_network:
+        ipv4_address: 10.5.5.1
+
+  server:
+    build:
+      context: ./server
+    image: z55_projekt_server
+    container_name: z55_projekt_server
+    environment:
+      - MAX_MESSAGE_LENGTH=${MAX_MESSAGE_LENGTH}
+    networks:
+      z55_network:
+        ipv4_address: 10.5.2.1
+
+networks:
+  z55_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.5.0.0/16
+          gateway: 10.5.0.1
