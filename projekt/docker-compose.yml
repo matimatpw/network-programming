@@ -9,16 +9,31 @@ services:
     environment:
       - SERVICE_HOSTNAME=""
       - MAX_MESSAGE_LENGTH=${MAX_MESSAGE_LENGTH}
+      - FORWARDER_LIST=10.5.1.1:8000,10.5.1.2:8000
     networks:
       z55_network:
         ipv4_address: 10.5.1.1
 
+  forwarding2:
+    build:
+      context: ./forwarding
+    image: z55_projekt_forwarding
+    container_name: z55_projekt_forwarding2
+    env_file:
+      - .env
+    environment:
+      - SERVICE_HOSTNAME=""
+      - MAX_MESSAGE_LENGTH=${MAX_MESSAGE_LENGTH}
+      - FORWARDER_LIST=10.5.1.1:8000,10.5.1.2:8000
+    networks:
+      z55_network:
+        ipv4_address: 10.5.1.2
 
-  client:
+  client1:
     build:
       context: ./client
     image: z55_projekt_client
-    container_name: z55_projekt_client
+    container_name: z55_projekt_client1
     environment:
       - MAX_MESSAGE_LENGTH=${MAX_MESSAGE_LENGTH}
       - FORWARDER_HOST=10.5.1.1
@@ -28,8 +43,23 @@ services:
     networks:
       z55_network:
         ipv4_address: 10.5.5.1
-    depends_on:
-      - forwarding
+    # depends_on:
+    #   - forwarding
+
+  client2:
+    build:
+      context: ./client
+    image: z55_projekt_client
+    container_name: z55_projekt_client2
+    environment:
+      - MAX_MESSAGE_LENGTH=${MAX_MESSAGE_LENGTH}
+      - FORWARDER_HOST=10.5.1.1
+      - FORWARDER_PORT=8000
+      - DESTINATION_HOST=10.5.2.1
+      - DESTINATION_PORT=9000
+    networks:
+      z55_network:
+        ipv4_address: 10.5.5.2
 
   server:
     build:
