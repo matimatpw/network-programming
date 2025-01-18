@@ -49,7 +49,15 @@ def send_message(message: Message, forwarding_host: str, forwarding_port: int):
                     part = secure_sock.recv(MAX_MESSAGE_LENGTH)
                     data += part
                     # logger.info(f"Received {len(data)} bytes from client")
-                    if not part or len(part) < MAX_MESSAGE_LENGTH:
+                    if part.decode()[:5] == "ERROR":
+                        print(f"Error from server: {data.decode()}", flush=True)
+                        print("-----------------Error HANDLING (Server not online)...------------------")
+                        print("Retrying to send message in 3 seconds...") # in fact 3 + some delay 
+                        time.sleep(3)
+                        # data = b"" # not necesarry i guess
+                        send_message(message, forwarding_host, forwarding_port)
+                        return
+                    elif not part or len(part) < MAX_MESSAGE_LENGTH:
                         break
 
                 if not data:
