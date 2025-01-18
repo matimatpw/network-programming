@@ -26,12 +26,11 @@ def list_broadcast(host='0.0.0.0', port=8001):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client_sock:
         client_sock.bind((host, port))
         client_sock.listen(5)
-        logger.info(f"Forwarder listening on {host}:{port}")
-        # client_sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)
+        logger.info(f"Forwarder List Broadcaster listening on {host}:{port}")
         with client_context.wrap_socket(client_sock, server_side=True) as client_secure_sock:
             while True:
                 conn, addr = client_secure_sock.accept()
-                logger.info(f"Client connected: {addr}")
+                logger.info(f"Client connected to List Broadcaster: {addr}")
                 conn.sendall(os.environ.get('FORWARDER_LIST').encode()) 
                 conn.close()
                 

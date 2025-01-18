@@ -28,6 +28,33 @@ class Message:
     message: bytes
 
 
+def generate_test_data(size: int) -> bytes:
+    return (str(size) + "A" * (size - len(str(size)))).encode()
+
+
+def validate_test_data(data: bytes) -> bool:
+    decoded_data = data.decode()
+    size = None
+    characters = None
+
+    for index, character in enumerate(decoded_data):
+        if character.isdigit():
+            continue
+        size = int(decoded_data[:index])
+        characters = decoded_data[index:]
+        break
+
+    if size is None or characters is None:
+        return False
+    if len(characters) != size - len(str(size)):
+        return False
+    if characters != "A" * (size - len(str(size))):
+        return False
+
+    return True
+
+
+
 def get_forwarder_list(forwarder_host: str, forwarder_port: int) -> None | list[str]:
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.load_verify_locations('root_ca_forwarder.crt')
@@ -41,17 +68,16 @@ def get_forwarder_list(forwarder_host: str, forwarder_port: int) -> None | list[
 
                 if not fwd_list:
                     return None
-                
+
                 rwd_list = fwd_list.decode().split(",")
 
                 return rwd_list
     except Exception as e:
         return None
-    
-   
 
 
-def send_message(message: Message, /, forwarding_host: str, forwarding_port: int, *, max_retries: int = 3, retry_delay: int = 3):
+def send_message(message: Message, /, forwarding_host: str, forwarding_port: int, *, max_retries: int = 3,
+                 retry_delay: int = 3):
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.load_verify_locations('root_ca_forwarder.crt')
 
@@ -61,12 +87,14 @@ def send_message(message: Message, /, forwarding_host: str, forwarding_port: int
         logger.info(f"Attempting to connect to forwarder (Attempt {attempt + 1}/{max_retries})")
         try:
 
-            code = retry_sending_message(message, forwarding_host, forwarding_port, context, max_retries=max_retries, retry_delay=retry_delay)
+            code = retry_sending_message(message, forwarding_host, forwarding_port, context, max_retries=max_retries,
+                                         retry_delay=retry_delay)
             if code == 0:
                 break
         except OSError as e:
             if e.errno == Error.NO_ROUTE_TO_FORWARDER.value:
-                logger.error(f"No route to host: Unable to reach forwarding service at {forwarding_host}:{forwarding_port}")
+                logger.error(
+                    f"No route to host: Unable to reach forwarding service at {forwarding_host}:{forwarding_port}")
                 logger.info(f"Retrying to send message in {retry_delay} seconds...")
                 time.sleep(retry_delay)
                 continue
@@ -76,9 +104,9 @@ def send_message(message: Message, /, forwarding_host: str, forwarding_port: int
     if code != 0:
         logger.error(f"Max retries on forwarder reached")
 
-    
 
-def retry_sending_message(message: Message, /, forwarding_host: str, forwarding_port: int, context: ssl.SSLContext, *,max_retries: int, retry_delay: int = 3):
+def retry_sending_message(message: Message, /, forwarding_host: str, forwarding_port: int, context: ssl.SSLContext, *,
+                          max_retries: int, retry_delay: int = 3):
     for attempt in range(max_retries):
 
         with socket.create_connection((forwarding_host, forwarding_port)) as sock:
@@ -91,7 +119,7 @@ def retry_sending_message(message: Message, /, forwarding_host: str, forwarding_
 
                 logger.info(f"Attempting to send to server (Attempt {attempt + 1}/{max_retries})")
                 a = secure_sock.send(header + message.message)
-                
+
                 logger.info(f"Sent {a} bytes to forwarder")
                 logger.info(f"{len(header + message.message)} bytes sent to forwarder")
                 data = b""
@@ -107,23 +135,27 @@ def retry_sending_message(message: Message, /, forwarding_host: str, forwarding_
                         break
                 if not data:
                     return 0
-                
+
                 if err:
                     logger.error(f"Error from server: {data.decode()}")
                     logger.error("-----------------Error HANDLING (Server not online)-----------------")
-                    logger.info("Retrying to send message in 3 seconds...") # in fact 3 + some delay 
+                    logger.info("Retrying to send message in 3 seconds...")  # in fact 3 + some delay
                     time.sleep(retry_delay)
                     continue
                 else:
                     logger.info(f"Received {len(data)} bytes from forwarder")
                     # logger.info(f"Response from server: {data.decode()}")
-                    logger.info(f"Response from server: {data.decode()[:20]}") # prettier logs
-                    return 0
-                
+                    logger.info(f"Response from server: {data.decode()[:20]}")  # prettier logs
+
+                    if validate_test_data(data) and len(data) == len(message.message):
+                        logger.info("Data validation successful - test passed")
+                        return 0
+                    else:
+                        return 1
+
     logger.error("Max retries on server reached")
     return 0
 
-                
 
 def main():
     time.sleep(3)
@@ -131,25 +163,22 @@ def main():
     FORWARDER_PORT = int(os.environ.get('FORWARDER_PORT', 8000))
     DESTINATION_HOST = os.environ.get('DESTINATION_HOST', '')
     DESTINATION_PORT = int(os.environ.get('DESTINATION_PORT', 9000))
+    TEST_DATA_SIZE = int(os.environ.get('TEST_DATA_SIZE', 2000))
 
     logger.info(f"Forwarder host: {FORWARDER_HOST}:{FORWARDER_PORT}")
     logger.info(f"Destination host: {DESTINATION_HOST}:{DESTINATION_PORT}")
-
-    a = [f"{i} - Lorem ipsum dolor sit amet " for i in range(2000)]
-    a = ''.join(a).encode()
-    logger.info(f"-------------------------------- SENDING {len(a)}--------------------------------")
-    # logger.info(a.decode())
-    logger.info(a.decode()[:20]) # prettier logs
-    logger.info(f"-------------------------------- SENDING {len(a)}--------------------------------")
-
+    logger.info(f"Test data size: {TEST_DATA_SIZE}")
 
     message = Message()
     message.destination_host = DESTINATION_HOST
     message.destination_port = DESTINATION_PORT
-    message.message = a
+    message.message = generate_test_data(TEST_DATA_SIZE)
 
+    if not validate_test_data(message.message):
+        logger.error("Generated test data is not valid")
+        return
 
-    fwd_list = get_forwarder_list(FORWARDER_HOST, FORWARDER_PORT+1)
+    fwd_list = get_forwarder_list(FORWARDER_HOST, FORWARDER_PORT + 1)
     if fwd_list is None:
         logger.error("Unable to get forwarder list")
         return
