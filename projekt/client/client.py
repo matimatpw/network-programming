@@ -5,6 +5,7 @@ import ssl
 import struct
 import time
 from enum import Enum
+import random
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
@@ -26,6 +27,30 @@ class Message:
     destination_port: int
     message: bytes
 
+
+def get_forwarder_list(forwarder_host: str, forwarder_port: int) -> None | list[str]:
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_verify_locations('root_ca_forwarder.crt')
+    try:
+        with socket.create_connection((forwarder_host, forwarder_port)) as sock:
+            with context.wrap_socket(sock, server_hostname=forwarder_host) as secure_sock:
+                logger.info(f"Connected to forwarder at {forwarder_host}:{forwarder_port}")
+                secure_sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)  # Set to 64 KB
+
+                fwd_list = secure_sock.recv(21000)
+
+                if not fwd_list:
+                    return None
+                
+                rwd_list = fwd_list.decode().split(",")
+
+                return rwd_list
+    except Exception as e:
+        return None
+    
+   
+
+
 def send_message(message: Message, /, forwarding_host: str, forwarding_port: int, *, max_retries: int = 3, retry_delay: int = 3):
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.load_verify_locations('root_ca_forwarder.crt')
@@ -35,6 +60,7 @@ def send_message(message: Message, /, forwarding_host: str, forwarding_port: int
     for attempt in range(max_retries):
         logger.info(f"Attempting to connect to forwarder (Attempt {attempt + 1}/{max_retries})")
         try:
+
             code = retry_sending_message(message, forwarding_host, forwarding_port, context, max_retries=max_retries, retry_delay=retry_delay)
             if code == 0:
                 break
@@ -106,15 +132,15 @@ def main():
     DESTINATION_HOST = os.environ.get('DESTINATION_HOST', '')
     DESTINATION_PORT = int(os.environ.get('DESTINATION_PORT', 9000))
 
-    print(f"Forwarder host: {FORWARDER_HOST}:{FORWARDER_PORT}")
-    print(f"Destination host: {DESTINATION_HOST}:{DESTINATION_PORT}")
+    logger.info(f"Forwarder host: {FORWARDER_HOST}:{FORWARDER_PORT}")
+    logger.info(f"Destination host: {DESTINATION_HOST}:{DESTINATION_PORT}")
 
     a = [f"{i} - Lorem ipsum dolor sit amet " for i in range(2000)]
     a = ''.join(a).encode()
-    print(f"-------------------------------- SENDING {len(a)}--------------------------------")
-    # print(a.decode())
-    print(a.decode()[:20]) # prettier logs
-    print(f"-------------------------------- SENDING {len(a)}--------------------------------")
+    logger.info(f"-------------------------------- SENDING {len(a)}--------------------------------")
+    # logger.info(a.decode())
+    logger.info(a.decode()[:20]) # prettier logs
+    logger.info(f"-------------------------------- SENDING {len(a)}--------------------------------")
 
 
     message = Message()
@@ -122,7 +148,18 @@ def main():
     message.destination_port = DESTINATION_PORT
     message.message = a
 
-    send_message(message, forwarding_host=FORWARDER_HOST, forwarding_port=FORWARDER_PORT, max_retries=5, retry_delay=3)
+
+    fwd_list = get_forwarder_list(FORWARDER_HOST, FORWARDER_PORT+1)
+    if fwd_list is None:
+        logger.error("Unable to get forwarder list")
+        return
+    logger.info(f"Forwarder list: {fwd_list}")
+
+    forwarder = random.choice(fwd_list)
+    fwd_host = forwarder.split(":")[0]
+    fwd_port = int(forwarder.split(":")[1])
+
+    send_message(message, forwarding_host=fwd_host, forwarding_port=fwd_port, max_retries=5, retry_delay=3)
 
 
 if __name__ == "__main__":

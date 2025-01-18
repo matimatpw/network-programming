@@ -19,6 +19,23 @@ MAX_MESSAGE_LENGTH = int(os.environ.get('MAX_MESSAGE_LENGTH', 1024))
 logger.info(f"MAX_MESSAGE_LENGTH: {MAX_MESSAGE_LENGTH}")
 
 
+def list_broadcast(host='0.0.0.0', port=8001):
+    client_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    client_context.load_cert_chain(certfile='forwarder.crt', keyfile='forwarder.key')
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client_sock:
+        client_sock.bind((host, port))
+        client_sock.listen(5)
+        logger.info(f"Forwarder listening on {host}:{port}")
+        # client_sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)
+        with client_context.wrap_socket(client_sock, server_side=True) as client_secure_sock:
+            while True:
+                conn, addr = client_secure_sock.accept()
+                logger.info(f"Client connected: {addr}")
+                conn.sendall(os.environ.get('FORWARDER_LIST').encode()) 
+                conn.close()
+                
+
 def start_forwarder(host='0.0.0.0', port=8000):
     client_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     client_context.load_cert_chain(certfile='forwarder.crt', keyfile='forwarder.key')
@@ -105,4 +122,7 @@ def handle_client(connection: ssl.SSLSocket):
 
 
 if __name__ == "__main__":
+    client_thread = threading.Thread(target=list_broadcast)
+    client_thread.daemon = True 
+    client_thread.start()
     start_forwarder()
