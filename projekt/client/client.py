@@ -20,6 +20,7 @@ MAX_MESSAGE_LENGTH = int(os.environ.get('MAX_MESSAGE_LENGTH', 1024))
 
 class Error(Enum):
     NO_ROUTE_TO_FORWARDER = 113
+    CONNECTION_REFUSED = 111
 
 
 class Message:
@@ -71,9 +72,13 @@ def get_forwarder_list(forwarder_host: str, forwarder_port: int) -> None | list[
                 rwd_list = fwd_list.decode().split(",")
 
                 return rwd_list
-    except Exception as e:
+    except ConnectionRefusedError as ce:
+        if ce.errno == Error.CONNECTION_REFUSED.value:
+            logger.error(f"Connection refused: Unable to reach forwarding service at {forwarder_host}:{forwarder_port}")
+            return None 
+    except ssl.SSLCertVerificationError as se:
+        logger.error(f"SSL Certificate Verification Error: {se}")
         return None
-
 
 def send_message(message: Message, /, forwarding_host: str, forwarding_port: int, *, max_retries: int = 3,
                  retry_delay: int = 3):
@@ -104,49 +109,52 @@ def send_message(message: Message, /, forwarding_host: str, forwarding_port: int
 def retry_sending_message(message: Message, /, forwarding_host: str, forwarding_port: int, context: ssl.SSLContext, *,
                           max_retries: int, retry_delay: int = 3):
     for attempt in range(max_retries):
+        try:
+            with socket.create_connection((forwarding_host, forwarding_port)) as sock:
+                with context.wrap_socket(sock, server_hostname=forwarding_host) as secure_sock:
+                    logger.info(f"Connected to forwarder at {forwarding_host}:{forwarding_port}")
+                    secure_sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)
 
-        with socket.create_connection((forwarding_host, forwarding_port)) as sock:
-            with context.wrap_socket(sock, server_hostname=forwarding_host) as secure_sock:
-                logger.info(f"Connected to forwarder at {forwarding_host}:{forwarding_port}")
-                secure_sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)
+                    dest_ip = socket.inet_aton(message.destination_host)
+                    header = struct.pack("!4sH", dest_ip, message.destination_port)
 
-                dest_ip = socket.inet_aton(message.destination_host)
-                header = struct.pack("!4sH", dest_ip, message.destination_port)
+                    logger.info(f"Attempting to send to server (Attempt {attempt + 1}/{max_retries})")
+                    a = secure_sock.send(header + message.message)
 
-                logger.info(f"Attempting to send to server (Attempt {attempt + 1}/{max_retries})")
-                a = secure_sock.send(header + message.message)
-
-                logger.info(f"Sent {a} bytes to forwarder")
-                logger.info(f"{len(header + message.message)} bytes sent to forwarder")
-                data = b""
-                err = False
-                while True:
-                    part = secure_sock.recv(MAX_MESSAGE_LENGTH)
-                    data += part
-                    if part.decode()[:5] == "ERROR":
-                        err = True
-                        break
-                    elif not part or len(part) < MAX_MESSAGE_LENGTH:
-                        err = False
-                        break
-                if not data:
-                    return 0
-
-                if err:
-                    logger.error(f"Error from server: {data.decode()}")
-                    logger.error("-----------------Error HANDLING (Server not online)-----------------")
-                    logger.info("Retrying to send message in 3 seconds...")  # in fact 3 + some delay
-                    time.sleep(retry_delay)
-                    continue
-                else:
-                    logger.info(f"Received {len(data)} bytes from forwarder")
-                    logger.info(f"Response from server: {data.decode()[:20]}")
-
-                    if validate_test_data(data) and len(data) == len(message.message):
-                        logger.info("Data validation successful - test passed")
+                    logger.info(f"Sent {a} bytes to forwarder")
+                    logger.info(f"{len(header + message.message)} bytes sent to forwarder")
+                    data = b""
+                    err = False
+                    while True:
+                        part = secure_sock.recv(MAX_MESSAGE_LENGTH)
+                        data += part
+                        if part.decode()[:5] == "ERROR":
+                            err = True
+                            break
+                        elif not part or len(part) < MAX_MESSAGE_LENGTH:
+                            err = False
+                            break
+                    if not data:
                         return 0
+
+                    if err:
+                        logger.error(f"Error from server: {data.decode()}")
+                        logger.error("-----------------Error HANDLING (Server not online)-----------------")
+                        logger.info("Retrying to send message in 3 seconds...")  # in fact 3 + some delay
+                        time.sleep(retry_delay)
+                        continue
                     else:
-                        return 1
+                        logger.info(f"Received {len(data)} bytes from forwarder")
+                        logger.info(f"Response from server: {data.decode()[:20]}")
+
+                        if validate_test_data(data) and len(data) == len(message.message):
+                            logger.info("Data validation successful - test passed")
+                            return 0
+                        else:
+                            return 1
+        except ssl.SSLCertVerificationError as se:
+            logger.error(f"SSL Certificate Verification Error: {se}")
+            return 0
 
     logger.error("Max retries on server reached")
     return 0

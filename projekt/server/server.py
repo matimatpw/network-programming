@@ -60,7 +60,7 @@ def start_server(host='0.0.0.0', port=9000):
             if not data:
                 return
 
-            logger.info(f"Received {len(data)} bytes from client abc")
+            logger.info(f"Total bytes received: {len(data)}")
             if not validate_test_data(data):
                 logger.error("Data validation failed")
             else:

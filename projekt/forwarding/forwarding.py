@@ -29,11 +29,13 @@ def list_broadcast(host='0.0.0.0', port=8001):
         logger.info(f"Forwarder List Broadcaster listening on {host}:{port}")
         with client_context.wrap_socket(client_sock, server_side=True) as client_secure_sock:
             while True:
-                conn, addr = client_secure_sock.accept()
-                logger.info(f"Client connected to List Broadcaster: {addr}")
-                conn.sendall(os.environ.get('FORWARDER_LIST').encode()) 
-                conn.close()
-                
+                try:
+                    conn, addr = client_secure_sock.accept()
+                    logger.info(f"Client connected to List Broadcaster: {addr}")
+                    conn.sendall(os.environ.get('FORWARDER_LIST').encode()) 
+                    conn.close()
+                except ssl.SSLError as se:
+                    logger.error(f"SSL Error: {se}")
 
 def start_forwarder(host='0.0.0.0', port=8000):
     client_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -47,12 +49,14 @@ def start_forwarder(host='0.0.0.0', port=8000):
 
         with client_context.wrap_socket(client_sock, server_side=True) as client_secure_sock:
             while True:
-                conn, addr = client_secure_sock.accept()
-                logger.info(f"Client connected: {addr}")
-                client_thread = threading.Thread(target=handle_client, args=(conn,))
-                client_thread.daemon = True  # Optional: ensures threads close when main program exits
-                client_thread.start()
-
+                try:    
+                    conn, addr = client_secure_sock.accept()
+                    logger.info(f"Client connected: {addr}")
+                    client_thread = threading.Thread(target=handle_client, args=(conn,))
+                    client_thread.daemon = True  # Optional: ensures threads close when main program exits
+                    client_thread.start()
+                except ssl.SSLError as se:
+                    logger.error(f"SSL Error: {se}")
 
 def handle_client(connection: ssl.SSLSocket):
     try:
